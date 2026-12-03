@@ -1,0 +1,6 @@
+UnityPy==1.25.4
+numpy==2.5.5
+scipy==1.18.1
+freetype-py==2.5.1
+pillow==13.0.0
+pyinstaller==6.22.3

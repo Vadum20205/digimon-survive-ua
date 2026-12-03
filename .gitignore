@@ -1,0 +1,5 @@
+venv/
+.venv/
+release/
+release_work/
+__pycache__/

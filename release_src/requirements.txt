@@ -1,0 +1,5 @@
+UnityPy==1.25.4
+freetype-py==2.5.1
+numpy
+scipy
+pillow
