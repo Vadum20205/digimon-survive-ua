@@ -11,7 +11,7 @@ import sys
 from importlib.metadata import distribution
 from ua_common import UA, TRANSLATION
 
-VERSION = '0.9.1'
+VERSION = '0.9.2'
 SOURCE = UA / 'release_src'
 OUT = UA / 'release'
 

@@ -4,6 +4,7 @@ Always reads originals from _UA/backup and DigimonSurvive_Data .../en, never
 from its own output, so it is safe to run repeatedly.
 """
 import json
+import re
 from pathlib import Path
 import freetype
 import numpy as np
@@ -116,6 +117,59 @@ def build_font(weight):
     print(rel, 'added glyphs', added)
 
 
+DIALOG_KEY = re.compile(r'EP\d|T\d{5}')
+TAG = re.compile(r'<[^<>\n]*>')
+LINE_LIMIT = 25.4       # dialogue window width in em of Noto Sans (1300 px at 1080p)
+MIN_SIZE = 70           # percent; below this the text becomes hard to read
+
+
+def line_measure():
+    """Width in em of a dialogue line, tags excluded."""
+    face = freetype.Face(FONT_FILE)
+    face.set_char_size(1000 * 64)
+    known = {}
+
+    def width(line):
+        total = 0.0
+        for ch in TAG.sub('', line):
+            if ch not in known:
+                face.load_char(ch, freetype.FT_LOAD_NO_HINTING)
+                known[ch] = face.glyph.linearHoriAdvance / 65536 / 1000
+            total += known[ch]
+        return total
+    return width
+
+
+def fit_dialog(text, width):
+    """Re-break a too wide line into two; shrink the font if that is not enough."""
+    lines = text.split('\n')
+    if len(lines) > 2 or max(map(width, lines)) <= LINE_LIMIT:
+        return text
+    words = ' '.join(lines).split()
+    if len(words) < 2:
+        return text
+    first, second = min(((' '.join(words[:i]), ' '.join(words[i:])) for i in range(1, len(words))),
+                        key=lambda pair: max(map(width, pair)))
+    result = first + '\n' + second
+    widest = max(width(first), width(second))
+    if widest > LINE_LIMIT:
+        size = max(MIN_SIZE, int(100 * LINE_LIMIT / widest))
+        result = f'<size={size}%>{result}</size>'
+    return result
+
+
+def fit_dialogs(translations):
+    width = line_measure()
+    result, moved, shrunk = dict(translations), 0, 0
+    for key, value in translations.items():
+        if DIALOG_KEY.match(key) and value:
+            result[key] = fit_dialog(value, width)
+            moved += result[key] != value
+            shrunk += result[key].startswith('<size=')
+    print('dialogue lines re-broken', moved, 'of them with smaller font', shrunk)
+    return result
+
+
 def text_assets(path):
     env = UnityPy.load(str(path))
     return env, {a.m_Name.lower(): (o, a) for o in env.objects if o.type.name == 'TextAsset'
@@ -124,6 +178,7 @@ def text_assets(path):
 
 def build_text(rel_dir, translations):
     """Italian slot := English text, overridden by Ukrainian where translated."""
+    translations = fit_dialogs(translations)
     _, english = text_assets(GAME / rel_dir / 'en')
     env, target = text_assets(BACKUP / rel_dir / 'it')
     used, missing = set(), []
